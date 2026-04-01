@@ -179,7 +179,7 @@ export default function Dashboard() {
                     <InsightCard
                       title="Performance by Risk Cohort"
                       description="Average internal marks significantly drop across higher risk classifications."
-                      whyItMatters="Monitoring marks below 50 acts as a highly reliable early warning signal."
+                      whyItMatters={insights?.edaFindings?.high_risk_indicators?.find((s: string) => s.includes("marks")) || "Monitoring marks below 50 acts as a highly reliable early warning signal."}
                       type="bar"
                       data={insights.featureSummary}
                       dataKey="internal_marks"
@@ -188,6 +188,7 @@ export default function Dashboard() {
                     <InsightCard
                       title="Engagement Decay Rates"
                       description="Comparing assignment submission rates against risk classifications."
+                      whyItMatters={insights?.edaFindings?.high_risk_indicators?.find((s: string) => s.includes("Assignment")) || "Low submission rates frequently lead to administrative disengagement."}
                       type="line"
                       data={insights.featureSummary}
                       dataKey="assignment_submission_rate"
@@ -363,12 +364,28 @@ export default function Dashboard() {
 
                {selectedStudent.risk_factors?.length > 0 && (
                  <div className="space-y-3">
-                    <h4 className="font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-destructive"/> Flags</h4>
+                    <h4 className="font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-destructive"/> Critical Flags</h4>
                     {selectedStudent.risk_factors.map((f: any, i: number) => (
                        <div key={i} className="p-3 bg-destructive/5 border-l-2 border-destructive text-sm">
                           <span className="font-medium">{f.factor_name}:</span> Currently {f.current_value}. Expected &gt; {f.threshold}.
                        </div>
                     ))}
+                 </div>
+               )}
+
+               {selectedStudent.suggestions?.length > 0 && (
+                 <div className="space-y-3">
+                    <h4 className="font-semibold flex items-center gap-2 text-primary">
+                      <Sparkles className="h-4 w-4" /> AI-Powered Recommendations
+                    </h4>
+                    <div className="bg-primary/5 rounded-lg p-4 space-y-3 border border-primary/10">
+                       {selectedStudent.suggestions.map((s: string, i: number) => (
+                          <div key={i} className="flex items-start gap-2 text-sm">
+                             <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
+                             <span className="text-foreground/90 italic">{s}</span>
+                          </div>
+                       ))}
+                    </div>
                  </div>
                )}
 
