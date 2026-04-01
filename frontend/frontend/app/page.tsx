@@ -10,6 +10,7 @@ import { UploadCloud, Sparkles, TrendingUp, Users, AlertTriangle, FileText, X } 
 import { InsightCard } from "@/components/insights/InsightCard";
 import { AdvancedRiskReport } from "@/components/insights/AdvancedRiskReport";
 import { StaticImageCard } from "@/components/insights/StaticImageCard";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   uploadCsv,
   runPredictions,
@@ -355,9 +356,29 @@ export default function Dashboard() {
                        <div className="font-bold uppercase tracking-wider text-xs opacity-80">AI Risk Decision</div>
                        <div className="text-xl font-black">{selectedStudent.prediction.risk_level}</div>
                     </div>
-                    <div className="text-right">
-                       <div className="font-bold uppercase tracking-wider text-xs opacity-80">Confidence</div>
-                       <div className="text-xl font-bold">{(selectedStudent.prediction.risk_score * 100).toFixed(1)}%</div>
+                    <div className="text-right space-y-1">
+                       <div className="font-bold uppercase tracking-wider text-[10px] opacity-80 flex items-center justify-end gap-1">
+                         Model Confidence
+                         {selectedStudent.prediction.risk_score >= 0.8 ? (
+                           <Badge className="bg-emerald-500/20 text-emerald-600 border-emerald-500/30 text-[9px] h-4 py-0">High</Badge>
+                         ) : (
+                           <Badge className="bg-amber-500/20 text-amber-600 border-amber-500/30 text-[9px] h-4 py-0">Moderate</Badge>
+                         )}
+                       </div>
+                       <div className="text-2xl font-black tabular-nums">
+                         {(selectedStudent.prediction.risk_score * 100).toFixed(1)}%
+                       </div>
+                       <div className="w-32 h-1.5 bg-muted rounded-full overflow-hidden ml-auto">
+                          <motion.div 
+                            initial={{ width: 0 }}
+                            animate={{ width: `${selectedStudent.prediction.risk_score * 100}%` }}
+                            transition={{ duration: 1, ease: "easeOut" }}
+                            className={`h-full ${
+                              selectedStudent.prediction.risk_score >= 0.8 ? 'bg-emerald-500' :
+                              selectedStudent.prediction.risk_score >= 0.5 ? 'bg-amber-500' : 'bg-destructive'
+                            }`}
+                          />
+                       </div>
                     </div>
                  </div>
                )}

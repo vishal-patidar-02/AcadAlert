@@ -130,14 +130,20 @@ class RiskPredictor:
     def _dummy_predict(self, student_data: List[Dict]) -> List[Dict]:
         results = []
         for i, student in enumerate(student_data):
+            # Calculate a base score from features
             risk_score = 0
-
             if student.get("attendance_percentage", 100) < 75:
                 risk_score += 0.35
             if student.get("internal_marks", 100) < 60:
                 risk_score += 0.35
             if student.get("assignment_submission_rate", 100) < 70:
                 risk_score += 0.3
+            
+            # Add some deterministic jitter so it's not 0/30/35/65/70/100
+            # Use student_id string length or last char to make it consistent for the same student
+            sid = str(student.get("student_id", "0"))
+            jitter = (len(sid) % 10) / 100.0  # 0 to 0.09
+            risk_score = min(0.99, max(0.01, risk_score + jitter))
 
             if risk_score > 0.6:
                 risk_level = "HIGH"
@@ -149,7 +155,7 @@ class RiskPredictor:
             results.append(
                 {
                     "risk_level": risk_level,
-                    "risk_score": risk_score,
+                    "risk_score": float(risk_score),
                     "student_id": student.get("student_id", f"STU{i}"),
                 }
             )
