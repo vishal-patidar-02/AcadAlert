@@ -642,26 +642,89 @@ async def download_report(student_id: str):
     from fastapi.responses import FileResponse
     import os
     import glob
-    
+
     try:
         # Find the latest report for this student
         reports_dir = "./reports"
         pattern = f"report_{student_id}_*.pdf"
-        
+
         reports = glob.glob(os.path.join(reports_dir, pattern))
-        
+
         if not reports:
             raise HTTPException(status_code=404, detail="No report found for this student")
-        
+
         # Get the latest report
         latest_report = max(reports, key=os.path.getctime)
-        
+
         return FileResponse(
             latest_report,
             media_type='application/pdf',
             filename=f"AcadAlert_Report_{student_id}.pdf"
         )
-        
+
     except Exception as e:
         logger.error(f"Error downloading report: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/insights")
+async def get_ai_insights():
+    """Get AI-generated insights from student data"""
+    try:
+        # Get all students with predictions
+        students = await students_collection.find({}).to_list(None)
+        predictions = await predictions_collection.find({}).to_list(None)
+
+        if not students:
+            return {
+                "featureSummary": [],
+                "summary": "No data available. Upload a CSV file to generate insights."
+            }
+
+        # Create a lookup for predictions
+        pred_lookup = {p["student_id"]: p for p in predictions}
+
+        # Enrich students with predictions
+        enriched_students = []
+        for student in students:
+            student_data = dict(student)
+            pred = pred_lookup.get(student["student_id"])
+            if pred:
+                student_data["risk_level"] = pred.get("risk_level")
+                student_data["risk_score"] = pred.get("risk_score")
+            enriched_students.append(student_data)
+
+        # Calculate insights by risk level
+        risk_levels = ["LOW", "MEDIUM", "HIGH"]
+        feature_summary = []
+
+        for risk_level in risk_levels:
+            risk_students = [s for s in enriched_students if s.get("risk_level") == risk_level]
+            if risk_students:
+                avg_attendance = sum(s.get("attendance_percentage", 0) for s in risk_students) / len(risk_students)
+                avg_marks = sum(s.get("internal_marks", 0) for s in risk_students) / len(risk_students)
+                avg_assignment = sum(s.get("assignment_submission_rate", 0) for s in risk_students) / len(risk_students)
+
+                feature_summary.append({
+                    "risk_level": risk_level,
+                    "count": len(risk_students),
+                    "avg_attendance": round(avg_attendance, 2),
+                    "avg_internal_marks": round(avg_marks, 2),
+                    "avg_assignment_rate": round(avg_assignment, 2)
+                })
+
+        # Generate summary text
+        total_students = len(enriched_students)
+        high_risk_count = len([s for s in enriched_students if s.get("risk_level") == "HIGH"])
+        high_risk_pct = round(high_risk_count / total_students * 100, 1) if total_students > 0 else 0
+        summary = f"Analyzed {total_students} students. {high_risk_count} students ({high_risk_pct}%) are at high risk."
+
+        return {
+            "featureSummary": feature_summary,
+            "summary": summary,
+            "totalStudents": total_students
+        }
+
+    except Exception as e:
+        logger.error(f"Error generating insights: {e}")
         raise HTTPException(status_code=500, detail=str(e))

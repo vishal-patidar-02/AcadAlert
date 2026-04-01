@@ -120,32 +120,65 @@ UPLOAD_DIR = "./uploads"
 # Ensure upload directory exists
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+# Column name aliases for flexible CSV parsing
+COLUMN_ALIASES = {
+    'student_id': ['student_id', 'studentid', 'student id', 'id', 'stu_id', 'roll_no', 'rollno', 'roll number'],
+    'student_name': ['student_name', 'studentname', 'student name', 'name', 'student'],
+    'attendance_percentage': ['attendance_percentage', 'attendancepercentage', 'attendance percent', 'attendance %', 'attendance', 'attendance_rate', 'attendancerate'],
+    'internal_marks': ['internal_marks', 'internalmarks', 'internal marks', 'marks', 'internal', 'score', 'total_marks'],
+    'assignment_submission_rate': ['assignment_submission_rate', 'assignmentsubmissionrate', 'assignment rate', 'submission_rate', 'submissionrate', 'assignment_submission', 'assignment %'],
+    'semester': ['semester', 'sem', 'term', 'year'],
+}
+
+def normalize_column_name(col_name: str) -> str:
+    """Normalize a column name by stripping whitespace and converting to lowercase."""
+    return str(col_name).strip().lower().replace('_', ' ').replace('-', ' ')
+
+def map_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Map CSV column names to standard names using aliases."""
+    # Create a mapping from current columns to standard names
+    column_mapping = {}
+
+    for standard_name, aliases in COLUMN_ALIASES.items():
+        for col in df.columns:
+            normalized = normalize_column_name(col)
+            if normalized in aliases:
+                column_mapping[col] = standard_name
+                break
+
+    # Rename columns using the mapping
+    df = df.rename(columns=column_mapping)
+    return df
+
 async def save_uploaded_csv(file: UploadFile) -> str:
     """Save uploaded CSV file and store in database"""
     try:
         # Generate unique file ID
         file_id = str(uuid.uuid4())
         file_path = os.path.join(UPLOAD_DIR, f"{file_id}.csv")
-        
+
         # Read CSV content
         contents = await file.read()
-        
+
         # Save file to disk
         with open(file_path, "wb") as f:
             f.write(contents)
-        
+
         # Parse CSV with pandas
         df = pd.read_csv(file_path)
-        
-        # Validate required columns (updated to match new format)
+
+        # Normalize column names using aliases
+        df = map_columns(df)
+
+        # Validate required columns
         required_columns = [
-            'student_id', 'student_name', 'attendance_percentage', 
+            'student_id', 'student_name', 'attendance_percentage',
             'internal_marks', 'assignment_submission_rate', 'semester'
         ]
-        
+
         missing_columns = [col for col in required_columns if col not in df.columns]
         if missing_columns:
-            raise ValueError(f"Missing columns: {missing_columns}")
+            raise ValueError(f"Missing columns: {missing_columns}. Available columns: {list(df.columns)}")
         
         # Store student data in MongoDB
         students_data = df.to_dict('records')

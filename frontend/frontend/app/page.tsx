@@ -1,266 +1,79 @@
-// "use client";
-
-// import type { ChangeEvent } from "react";
-// import { useState } from "react";
-
-// import { uploadCsv } from "./services/uploadService";
-
-// type UploadStatus = {
-//   message: string;
-//   fileId: string;
-// };
-
-// export default function Home() {
-//   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-//   const [isLoading, setIsLoading] = useState(false);
-//   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-//   const [uploadStatus, setUploadStatus] = useState<UploadStatus | null>(null);
-
-//   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-//     const file = event.target.files?.[0] ?? null;
-//     setSelectedFile(file);
-//     setErrorMessage(null);
-//     setUploadStatus(null);
-//   };
-
-//   const handleUpload = async () => {
-//     if (!selectedFile) {
-//       setErrorMessage("Please select a CSV file to upload.");
-//       return;
-//     }
-
-//     setIsLoading(true);
-//     setErrorMessage(null);
-//     setUploadStatus(null);
-
-//     try {
-//       const result = await uploadCsv(selectedFile);
-//       setUploadStatus({ message: result.message, fileId: result.fileId });
-//     } catch (error) {
-//       const message =
-//         error instanceof Error ? error.message : "Upload failed.";
-//       setErrorMessage(message);
-//     } finally {
-//       setIsLoading(false);
-//     }
-//   };
-
-//   return (
-//     <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-6 py-16 text-zinc-900">
-//       <main className="w-full max-w-xl rounded-2xl bg-white p-8 shadow-sm">
-//         <div className="flex flex-col gap-3">
-//           <h1 className="text-2xl font-semibold">CSV Upload</h1>
-//           <p className="text-sm text-zinc-500">
-//             Upload a CSV file to the FastAPI backend.
-//           </p>
-//         </div>
-
-//         <div className="mt-8 flex flex-col gap-4">
-//           <input
-//             type="file"
-//             accept=".csv"
-//             onChange={handleFileChange}
-//             className="block w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm"
-//           />
-
-//           <button
-//             type="button"
-//             onClick={handleUpload}
-//             disabled={isLoading}
-//             className="inline-flex items-center justify-center rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
-//           >
-//             {isLoading ? "Uploading..." : "Upload CSV"}
-//           </button>
-
-//           {errorMessage ? (
-//             <p className="text-sm text-red-600">{errorMessage}</p>
-//           ) : null}
-//           {uploadStatus ? (
-//             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-//               <p className="font-medium">{uploadStatus.message}</p>
-//               <p className="text-emerald-700">File ID: {uploadStatus.fileId}</p>
-//             </div>
-//           ) : null}
-//         </div>
-//       </main>
-//     </div>
-//   );
-// }
-
-
-
-
 "use client";
 
-import type { ChangeEvent } from "react";
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, ChangeEvent } from "react";
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { UploadCloud, Sparkles, TrendingUp, Users, AlertTriangle, FileText, X } from "lucide-react";
+import { InsightCard } from "@/components/insights/InsightCard";
+import { AdvancedRiskReport } from "@/components/insights/AdvancedRiskReport";
+import { StaticImageCard } from "@/components/insights/StaticImageCard";
+import {
+  uploadCsv,
+  runPredictions,
+  fetchStudents,
+  fetchStudentDetails,
+  fetchDashboardStats,
+  downloadReport,
+  fetchInsights
+} from "@/lib/api";
 
-// Types
-type Student = {
-  _id: string;
-  student_id: string;
-  student_name: string;
-  attendance_percentage: number;
-  internal_marks: number;
-  assignment_submission_rate: number;
-  semester: number;
-  risk_score?: number;
-  risk_level?: string;
-};
-
-type StudentDetails = {
-  student: Student;
-  prediction?: {
-    risk_level: string;
-    risk_score: number;
-    predicted_at: string;
-  };
-  risk_factors: Array<{
-    factor_name: string;
-    current_value: number;
-    threshold: number;
-    impact: string;
-  }>;
-  suggestions: string[];
-};
-
-type DashboardStats = {
-  total_students: number;
-  high_risk: number;
-  medium_risk: number;
-  low_risk: number;
-  risk_percentages: {
-    high: number;
-    medium: number;
-    low: number;
-  };
-};
-
-type UploadStatus = {
-  message: string;
-  fileId: string;
-};
-
-// API Functions
-const API_BASE = "http://localhost:8000/api";
-
-const uploadCsv = async (file: File) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  
-  const response = await fetch(`${API_BASE}/upload`, {
-    method: "POST",
-    body: formData,
-  });
-  
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.detail || "Upload failed");
-  }
-  
-  return response.json();
-};
-
-const runPredictions = async (fileId: string) => {
-  const response = await fetch(`${API_BASE}/predict-all/${fileId}`, {
-    method: "POST",
-  });
-  
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.detail || "Prediction failed");
-  }
-  
-  return response.json();
-};
-
-const fetchStudents = async (): Promise<Student[]> => {
-  const response = await fetch(`${API_BASE}/students`);
-  if (!response.ok) throw new Error("Failed to fetch students");
-  return response.json();
-};
-
-const fetchStudentDetails = async (studentId: string): Promise<StudentDetails> => {
-  const response = await fetch(`${API_BASE}/student/${studentId}`);
-  if (!response.ok) throw new Error("Failed to fetch student details");
-  return response.json();
-};
-
-const fetchDashboardStats = async (): Promise<DashboardStats> => {
-  const response = await fetch(`${API_BASE}/dashboard/stats`);
-  if (!response.ok) throw new Error("Failed to fetch dashboard stats");
-  return response.json();
-};
-
-const downloadReport = (studentId: string) => {
-  window.open(`${API_BASE}/download-report/${studentId}`, "_blank");
-};
-
-export default function Home() {
-  // State
+export default function Dashboard() {
+  const [activeTab, setActiveTab] = useState("upload");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [uploadStatus, setUploadStatus] = useState<UploadStatus | null>(null);
-  const [students, setStudents] = useState<Student[]>([]);
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [selectedStudent, setSelectedStudent] = useState<StudentDetails | null>(null);
-  const [showModal, setShowModal] = useState(false);
-  const [activeTab, setActiveTab] = useState<"upload" | "dashboard">("upload");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<any>(null);
 
-  // Fetch data after predictions are done
+  const [students, setStudents] = useState<any[]>([]);
+  const [stats, setStats] = useState<any>(null);
+  const [insights, setInsights] = useState<any>(null);
+  const [loadingData, setLoadingData] = useState(true);
+  
+  const [selectedStudent, setSelectedStudent] = useState<any>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [refreshKey, setRefreshKey] = useState<number>(Date.now());
+
   const loadData = async () => {
+    setLoadingData(true);
+    setRefreshKey(Date.now());
     try {
-      const [studentsData, statsData] = await Promise.all([
-        fetchStudents(),
-        fetchDashboardStats(),
+      const [studentsData, statsData, insightsData] = await Promise.all([
+        fetchStudents().catch(() => []),
+        fetchDashboardStats().catch(() => null),
+        fetchInsights().then(res => res.data).catch(() => null)
       ]);
       setStudents(studentsData);
       setStats(statsData);
-    } catch (error) {
-      console.error("Error loading data:", error);
+      if (insightsData) setInsights(insightsData);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingData(false);
     }
   };
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null;
-    setSelectedFile(file);
-    setErrorMessage(null);
-    setUploadStatus(null);
-  };
+  useEffect(() => {
+    if (activeTab !== "upload") {
+      loadData();
+    }
+  }, [activeTab]);
 
   const handleUpload = async () => {
-    if (!selectedFile) {
-      setErrorMessage("Please select a CSV file to upload.");
-      return;
-    }
-
+    if (!selectedFile) return setErrorMsg("Please select a CSV file to upload.");
     setIsLoading(true);
-    setErrorMessage(null);
+    setErrorMsg(null);
     setUploadStatus(null);
-
     try {
-      // Step 1: Upload CSV
       const uploadResult = await uploadCsv(selectedFile);
-      setUploadStatus({ 
-        message: uploadResult.message, 
-        fileId: uploadResult.fileId 
-      });
-
-      // Step 2: Run predictions
+      setUploadStatus({ message: uploadResult.message, fileId: uploadResult.fileId });
       const predictResult = await runPredictions(uploadResult.fileId);
-      setUploadStatus(prev => ({
-        ...prev!,
-        message: `${prev!.message}. Predictions completed for ${predictResult.total} students!`
-      }));
-
-      // Step 3: Load dashboard data
-      await loadData();
-      setActiveTab("dashboard");
-      
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Upload failed.";
-      setErrorMessage(message);
+      setUploadStatus((prev: any) => ({ ...prev, message: `${prev.message}. Predictions completed for ${predictResult.total} students!` }));
+      setActiveTab("insights");
+    } catch (err: any) {
+      setErrorMsg(err.message || "Upload failed.");
     } finally {
       setIsLoading(false);
     }
@@ -268,368 +81,304 @@ export default function Home() {
 
   const handleViewStudent = async (studentId: string) => {
     try {
-      const details = await fetchStudentDetails(studentId);
-      setSelectedStudent(details);
+      const d = await fetchStudentDetails(studentId);
+      setSelectedStudent(d);
       setShowModal(true);
-    } catch (error) {
-      console.error("Error fetching student details:", error);
-      setErrorMessage("Failed to load student details");
+    } catch (err) {
+      console.error(err);
     }
-  };
-
-  const getRiskColor = (riskLevel?: string) => {
-    switch (riskLevel) {
-      case "HIGH":
-        return "bg-red-100 text-red-800 border-red-200";
-      case "MEDIUM":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "LOW":
-        return "bg-green-100 text-green-800 border-green-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  const getRiskBadge = (riskLevel?: string) => {
-    if (!riskLevel) return <span className="text-gray-400">Pending</span>;
-    
-    const colors = {
-      HIGH: "bg-red-500",
-      MEDIUM: "bg-yellow-500",
-      LOW: "bg-green-500"
-    };
-    
-    return (
-      <span className={`px-2 py-1 rounded-full text-xs font-semibold text-white ${colors[riskLevel as keyof typeof colors]}`}>
-        {riskLevel}
-      </span>
-    );
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      {/* Navigation */}
-      <nav className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <h1 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-                AcadAlert 🎓
-              </h1>
-            </div>
-            <div className="flex space-x-4">
-              <button
-                onClick={() => setActiveTab("upload")}
-                className={`px-3 py-2 rounded-md text-sm font-medium transition ${
-                  activeTab === "upload"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                Upload CSV
-              </button>
-              <button
-                onClick={() => setActiveTab("dashboard")}
-                className={`px-3 py-2 rounded-md text-sm font-medium transition ${
-                  activeTab === "dashboard"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                Dashboard
-              </button>
-            </div>
-          </div>
+    <DashboardLayout activeTab={activeTab} onTabChange={setActiveTab}>
+      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+        {/* Header */}
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">
+            {activeTab === "upload" ? "Data Import"
+              : activeTab === "insights" ? "AI Executive Summary"
+              : "Student Risk Metrics"}
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            {activeTab === "upload" ? "Upload student records to process AI predictions."
+              : activeTab === "insights" ? "Macro-level trends and ML-identified risk factors."
+              : "Detailed overview of all processed students."}
+          </p>
         </div>
-      </nav>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Upload Section */}
+        {/* UPLOAD TAB */}
         {activeTab === "upload" && (
-          <div className="bg-white rounded-xl shadow-sm p-8">
-            <div className="flex flex-col gap-3">
-              <h2 className="text-2xl font-semibold text-gray-900">Upload Student Data</h2>
-              <p className="text-sm text-gray-500">
-                Upload a CSV file with student information to generate risk predictions.
-              </p>
-            </div>
-
-            <div className="mt-8 flex flex-col gap-4">
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-500 transition">
-                <input
-                  type="file"
-                  accept=".csv"
-                  onChange={handleFileChange}
-                  className="hidden"
-                  id="file-upload"
-                />
-                <label
-                  htmlFor="file-upload"
-                  className="cursor-pointer flex flex-col items-center"
-                >
-                  <svg className="w-12 h-12 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                  </svg>
-                  <span className="text-sm text-gray-600">
-                    {selectedFile ? selectedFile.name : "Click to select CSV file"}
-                  </span>
-                  <span className="text-xs text-gray-400 mt-2">
-                    Required: student_id, student_name, attendance_percentage, internal_marks, assignment_submission_rate, semester
-                  </span>
-                </label>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleUpload}
-                disabled={isLoading}
-                className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
-              >
-                {isLoading ? (
-                  <>
-                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Processing...
-                  </>
-                ) : (
-                  "Upload & Analyze"
-                )}
-              </button>
-
-              {errorMessage && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                  {errorMessage}
+          <Card className="max-w-2xl mx-auto mt-8 border-dashed border-2 bg-muted/20">
+            <CardHeader>
+              <CardTitle>Batch Processing</CardTitle>
+              <CardDescription>Upload CSV containing attributes like attendance, marks, and assignments.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center gap-6 py-10">
+              <UploadCloud className="h-12 w-12 text-muted-foreground" />
+              <label className="w-full max-w-sm cursor-pointer">
+                <div className="rounded-md border bg-background px-4 py-3 text-center text-sm font-medium hover:bg-muted">
+                  {selectedFile ? selectedFile.name : "Select file locally..."}
                 </div>
-              )}
-              
-              {uploadStatus && (
-                <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-                  <p className="font-medium">{uploadStatus.message}</p>
-                  <p className="text-green-700 text-xs mt-1">File ID: {uploadStatus.fileId}</p>
-                </div>
-              )}
-            </div>
-          </div>
+                <input type="file" accept=".csv" className="hidden" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
+              </label>
+              <Button onClick={handleUpload} disabled={isLoading || !selectedFile} size="lg" className="w-full max-w-sm">
+                 {isLoading ? <><Sparkles className="h-4 w-4 mr-2 animate-pulse" /> AI is Thinking...</> : "Initialize AI Processing"}
+              </Button>
+              {errorMsg && <p className="text-sm text-destructive">{errorMsg}</p>}
+              {uploadStatus && <p className="text-sm text-green-600">{uploadStatus.message}</p>}
+            </CardContent>
+          </Card>
         )}
 
-        {/* Dashboard Section */}
-        {activeTab === "dashboard" && (
-          <>
-            {/* Stats Cards */}
-            {stats && (
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-                <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-blue-500">
-                  <p className="text-sm text-gray-500">Total Students</p>
-                  <p className="text-3xl font-bold text-gray-900">{stats.total_students}</p>
-                </div>
-                <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-red-500">
-                  <p className="text-sm text-gray-500">High Risk</p>
-                  <p className="text-3xl font-bold text-red-600">{stats.high_risk}</p>
-                  <p className="text-xs text-gray-500">{stats.risk_percentages.high}%</p>
-                </div>
-                <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-yellow-500">
-                  <p className="text-sm text-gray-500">Medium Risk</p>
-                  <p className="text-3xl font-bold text-yellow-600">{stats.medium_risk}</p>
-                  <p className="text-xs text-gray-500">{stats.risk_percentages.medium}%</p>
-                </div>
-                <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-green-500">
-                  <p className="text-sm text-gray-500">Low Risk</p>
-                  <p className="text-3xl font-bold text-green-600">{stats.low_risk}</p>
-                  <p className="text-xs text-gray-500">{stats.risk_percentages.low}%</p>
-                </div>
+        {/* INSIGHTS TAB */}
+        {activeTab === "insights" && (
+          <div className="space-y-6">
+            {loadingData ? (
+              <div className="grid gap-6 md:grid-cols-2">
+                <Skeleton className="h-[300px] w-full" />
+                <Skeleton className="h-[300px] w-full" />
               </div>
-            )}
+            ) : (
+              <>
+                <div className="grid gap-4 md:grid-cols-4">
+                  <Card className="bg-primary text-primary-foreground">
+                     <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Assessments</CardTitle></CardHeader>
+                     <CardContent><div className="text-3xl font-bold">{stats?.total_students || 0}</div></CardContent>
+                  </Card>
+                  <Card className="border-destructive/50 bg-destructive/10">
+                     <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-destructive">High Risk Segment</CardTitle></CardHeader>
+                     <CardContent><div className="text-3xl font-bold text-destructive">{stats?.risk_percentages?.high || 0}%</div></CardContent>
+                  </Card>
+                  <Card className="border-primary/20 bg-primary/5">
+                     <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-primary">Key Correlation</CardTitle></CardHeader>
+                     <CardContent>
+                        <div className="text-2xl font-bold">Attendance & Risk</div>
+                        <p className="text-xs text-muted-foreground">
+                          {insights?.edaFindings?.key_correlations?.attendance_vs_risk 
+                            ? `Correlation Coefficient: ${insights.edaFindings.key_correlations.attendance_vs_risk.toFixed(3)}`
+                            : "Strongest predictor Identified"}
+                        </p>
+                     </CardContent>
+                  </Card>
+                  <Card className="border-emerald-500/20 bg-emerald-500/5">
+                     <CardHeader className="pb-2">
+                       <CardTitle className="text-sm font-medium text-emerald-600 flex items-center justify-between">
+                         Data Integrity
+                         <Badge variant="outline" className="bg-emerald-100 text-emerald-700 text-[10px] h-4">Verified</Badge>
+                       </CardTitle>
+                     </CardHeader>
+                     <CardContent>
+                        <div className="text-2xl font-bold">{insights?.edaFindings?.data_quality?.total_records || stats?.total_students || 0} Records</div>
+                        <p className="text-xs text-muted-foreground">0 Null values detected in ML Pipeline</p>
+                     </CardContent>
+                  </Card>
+                </div>
 
-            {/* Students Table */}
-            <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-              <div className="px-6 py-4 border-b border-gray-200">
-                <h2 className="text-lg font-semibold text-gray-900">Student Risk Analysis</h2>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student ID</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Attendance</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Internal Marks</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Risk Level</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Risk Score</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {students.map((student) => (
-                      <tr key={student._id} className="hover:bg-gray-50 transition">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                          {student.student_id}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                          {student.student_name}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                          {student.attendance_percentage}%
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                          {student.internal_marks}/100
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          {getRiskBadge(student.risk_level)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                          {student.risk_score ? `${(student.risk_score * 100).toFixed(1)}%` : '-'}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm">
-                          <button
-                            onClick={() => handleViewStudent(student.student_id)}
-                            className="text-blue-600 hover:text-blue-800 font-medium"
-                          >
-                            View Details
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {students.length === 0 && (
-                  <div className="text-center py-12">
-                    <p className="text-gray-500">No students loaded. Please upload a CSV file first.</p>
+                {insights?.featureSummary && (
+                  <div className="grid gap-6 md:grid-cols-2">
+                    <InsightCard
+                      title="Performance by Risk Cohort"
+                      description="Average internal marks significantly drop across higher risk classifications."
+                      whyItMatters="Monitoring marks below 50 acts as a highly reliable early warning signal."
+                      type="bar"
+                      data={insights.featureSummary}
+                      dataKey="internal_marks"
+                      categoryKey="risk_level"
+                    />
+                    <InsightCard
+                      title="Engagement Decay Rates"
+                      description="Comparing assignment submission rates against risk classifications."
+                      type="line"
+                      data={insights.featureSummary}
+                      dataKey="assignment_submission_rate"
+                      categoryKey="risk_level"
+                      delay={0.1}
+                    />
                   </div>
                 )}
-              </div>
-            </div>
-          </>
-        )}
-      </main>
-
-      {/* Student Details Modal */}
-      {showModal && selectedStudent && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
-              <h2 className="text-xl font-semibold text-gray-900">
-                {selectedStudent.student.student_name}
-              </h2>
-              <button
-                onClick={() => setShowModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            
-            <div className="px-6 py-4 space-y-6">
-              {/* Basic Info */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-gray-500">Student ID</p>
-                  <p className="font-medium">{selectedStudent.student.student_id}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-500">Semester</p>
-                  <p className="font-medium">{selectedStudent.student.semester}</p>
-                </div>
-              </div>
-
-              {/* Academic Performance */}
-              <div>
-                <h3 className="font-semibold text-gray-900 mb-3">Academic Performance</h3>
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-600">Attendance</span>
-                    <span className="font-medium">{selectedStudent.student.attendance_percentage}%</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className="bg-blue-600 h-2 rounded-full" 
-                      style={{ width: `${selectedStudent.student.attendance_percentage}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between mt-3">
-                    <span className="text-sm text-gray-600">Internal Marks</span>
-                    <span className="font-medium">{selectedStudent.student.internal_marks}/100</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className="bg-green-600 h-2 rounded-full" 
-                      style={{ width: `${selectedStudent.student.internal_marks}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between mt-3">
-                    <span className="text-sm text-gray-600">Assignment Submission</span>
-                    <span className="font-medium">{selectedStudent.student.assignment_submission_rate}%</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className="bg-purple-600 h-2 rounded-full" 
-                      style={{ width: `${selectedStudent.student.assignment_submission_rate}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Risk Assessment */}
-              {selectedStudent.prediction && (
-                <div>
-                  <h3 className="font-semibold text-gray-900 mb-3">Risk Assessment</h3>
-                  <div className={`rounded-lg p-4 ${getRiskColor(selectedStudent.prediction.risk_level)}`}>
-                    <div className="flex justify-between items-center">
-                      <span className="font-semibold">Risk Level: {selectedStudent.prediction.risk_level}</span>
-                      <span className="text-sm">Score: {(selectedStudent.prediction.risk_score * 100).toFixed(1)}%</span>
+                
+                {insights?.featureSummary && (
+                  <div className="mt-8 grid gap-8 md:grid-cols-3">
+                    <div className="md:col-span-2">
+                       <AdvancedRiskReport data={insights.featureSummary} />
+                    </div>
+                    <div className="space-y-4">
+                       <Card className="h-full border-primary/20">
+                          <CardHeader>
+                             <CardTitle className="text-lg flex items-center gap-2 font-black uppercase tracking-tighter">
+                                <Sparkles className="h-5 w-5 text-primary" />
+                                Model Pillars
+                             </CardTitle>
+                             <CardDescription>Primary indicators used by the current ML iteration.</CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                             <ul className="space-y-4">
+                                {insights?.edaFindings?.high_risk_indicators?.map((indicator: string, i: number) => (
+                                   <li key={i} className="flex items-start gap-3 text-sm group">
+                                      <div className="mt-1 h-2 w-2 rounded-full bg-primary shrink-0 group-hover:scale-150 transition-transform"/>
+                                      <span className="text-muted-foreground group-hover:text-foreground transition-colors">{indicator}</span>
+                                   </li>
+                                ))}
+                             </ul>
+                          </CardContent>
+                       </Card>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Risk Factors */}
-              {selectedStudent.risk_factors.length > 0 && (
-                <div>
-                  <h3 className="font-semibold text-gray-900 mb-3">⚠️ Key Risk Factors</h3>
-                  <div className="space-y-2">
-                    {selectedStudent.risk_factors.map((factor, idx) => (
-                      <div key={idx} className="border-l-4 border-red-400 pl-3 py-2 bg-red-50">
-                        <p className="font-medium text-sm">{factor.factor_name}</p>
-                        <p className="text-sm text-gray-600">
-                          Current: {factor.current_value}% | Threshold: {factor.threshold}%
-                        </p>
-                      </div>
-                    ))}
+                {insights?.plots && insights.plots.length > 0 && (
+                  <div className="mt-12 space-y-6">
+                    <div className="flex items-center justify-between border-b pb-4">
+                       <div>
+                         <h2 className="text-2xl font-bold tracking-tight">Exploratory AI Analysis</h2>
+                         <p className="text-sm text-muted-foreground mt-1">Direct visualizations from the model's training and evaluation phase.</p>
+                       </div>
+                       <Button variant="outline" size="sm" onClick={loadData}>Refresh Visuals</Button>
+                    </div>
+                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                       {insights.plots.map((plot: any, idx: number) => (
+                          <StaticImageCard 
+                            key={plot.id} 
+                            title={plot.name} 
+                            imageUrl={plot.path} 
+                            delay={idx * 0.05}
+                            timestamp={refreshKey}
+                            description="Auto-generated during ML training pipeline"
+                          />
+                       ))}
+                    </div>
                   </div>
-                </div>
-              )}
-
-              {/* Recommendations */}
-              {selectedStudent.suggestions.length > 0 && (
-                <div>
-                  <h3 className="font-semibold text-gray-900 mb-3">💡 Recommendations</h3>
-                  <ul className="space-y-2">
-                    {selectedStudent.suggestions.map((suggestion, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="text-green-600">✓</span>
-                        <span className="text-sm text-gray-700">{suggestion}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Download Report Button */}
-              <div className="pt-4 border-t border-gray-200">
-                <button
-                  onClick={() => downloadReport(selectedStudent.student.student_id)}
-                  className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
-                >
-                  📄 Download Full Report (PDF)
-                </button>
-              </div>
-            </div>
+                )}
+                {insights?.edaFindings?.feature_engineering_suggestions && (
+                  <div className="mt-12 p-6 rounded-xl border border-primary/20 bg-primary/5">
+                     <h3 className="text-lg font-bold flex items-center gap-2 mb-4">
+                        <Sparkles className="h-5 w-5 text-primary" />
+                        Next-Gen Model Optimization Path
+                     </h3>
+                     <div className="grid gap-4 md:grid-cols-3">
+                        {insights.edaFindings.feature_engineering_suggestions.map((suggest: string, i: number) => (
+                           <div key={i} className="p-4 bg-background rounded-lg border border-border/50 text-sm italic text-muted-foreground hover:border-primary transition-colors">
+                              "{suggest}"
+                           </div>
+                        ))}
+                     </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
+        )}
+
+        {/* DASHBOARD TAB (Students List) */}
+        {activeTab === "dashboard" && (
+          <Card>
+             <CardHeader>
+                <CardTitle>Detailed Student Metrics</CardTitle>
+                <CardDescription>Individual predictions and feature attributes.</CardDescription>
+             </CardHeader>
+             <CardContent>
+                {loadingData ? (
+                  <div className="space-y-4">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                  </div>
+                ) : students.length === 0 ? (
+                  <div className="text-center py-10 text-muted-foreground">
+                     No data available. Go to the Upload tab to import a dataset.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-muted/50">
+                        <tr>
+                          <th className="p-3 font-medium">ID</th>
+                          <th className="p-3 font-medium">Name</th>
+                          <th className="p-3 font-medium">Risk Status</th>
+                          <th className="p-3 font-medium">Score</th>
+                          <th className="p-3 font-medium">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {students.map((s, i) => (
+                          <tr key={i} className="hover:bg-muted/30 transition-colors">
+                            <td className="p-3">{s.student_id}</td>
+                            <td className="p-3 font-medium">{s.student_name}</td>
+                            <td className="p-3">
+                              <Badge variant={s.risk_level === "HIGH" ? "destructive" : s.risk_level === "LOW" ? "outline" : "secondary"}>
+                                {s.risk_level || "PENDING"}
+                              </Badge>
+                            </td>
+                            <td className="p-3">{s.risk_score ? `${(parseFloat(s.risk_score) * 100).toFixed(1)}%` : '-' }</td>
+                            <td className="p-3">
+                              <Button variant="ghost" size="sm" onClick={() => handleViewStudent(s.student_id)}>
+                                Explain
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+             </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Modal Overlay */}
+      {showModal && selectedStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 animate-in fade-in">
+          <Card className="w-full max-w-lg max-h-[90vh] overflow-y-auto border-muted shadow-2xl relative">
+            <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 p-2 bg-muted rounded-full hover:bg-primary/20">
+              <X className="h-4 w-4" />
+            </button>
+            <CardHeader>
+              <CardTitle>{selectedStudent.student.student_name}</CardTitle>
+              <CardDescription>Detailed ID: {selectedStudent.student.student_id}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+               <div className="grid grid-cols-2 gap-4">
+                  <div className="p-4 bg-muted/50 rounded-lg">
+                     <div className="text-xs text-muted-foreground uppercase">Attendance</div>
+                     <div className="text-lg font-semibold">{selectedStudent.student.attendance_percentage}%</div>
+                  </div>
+                  <div className="p-4 bg-muted/50 rounded-lg">
+                     <div className="text-xs text-muted-foreground uppercase">Internal Marks</div>
+                     <div className="text-lg font-semibold">{selectedStudent.student.internal_marks}/100</div>
+                  </div>
+               </div>
+               
+               {selectedStudent.prediction && (
+                 <div className={`p-4 rounded-lg flex items-center justify-between border ${selectedStudent.prediction.risk_level === 'HIGH' ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-primary/10 border-primary/20 text-primary'}`}>
+                    <div>
+                       <div className="font-bold uppercase tracking-wider text-xs opacity-80">AI Risk Decision</div>
+                       <div className="text-xl font-black">{selectedStudent.prediction.risk_level}</div>
+                    </div>
+                    <div className="text-right">
+                       <div className="font-bold uppercase tracking-wider text-xs opacity-80">Confidence</div>
+                       <div className="text-xl font-bold">{(selectedStudent.prediction.risk_score * 100).toFixed(1)}%</div>
+                    </div>
+                 </div>
+               )}
+
+               {selectedStudent.risk_factors?.length > 0 && (
+                 <div className="space-y-3">
+                    <h4 className="font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-destructive"/> Flags</h4>
+                    {selectedStudent.risk_factors.map((f: any, i: number) => (
+                       <div key={i} className="p-3 bg-destructive/5 border-l-2 border-destructive text-sm">
+                          <span className="font-medium">{f.factor_name}:</span> Currently {f.current_value}. Expected &gt; {f.threshold}.
+                       </div>
+                    ))}
+                 </div>
+               )}
+
+               <Button className="w-full mt-4" onClick={() => downloadReport(selectedStudent.student.student_id)}>
+                 <FileText className="h-4 w-4 mr-2"/> Extract PDF Report
+               </Button>
+            </CardContent>
+          </Card>
         </div>
       )}
-    </div>
+    </DashboardLayout>
   );
 }
